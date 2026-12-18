@@ -113,23 +113,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="md:hidden sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3.5 h-14 flex items-center justify-between print:hidden">
-        <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icon-192.png"
-            alt={APP_CONFIG.name}
-            className="h-9 w-9 rounded-xl object-cover shrink-0 shadow-xs"
-          />
-          <span className="font-bold text-base text-slate-900 dark:text-slate-100 tracking-tight truncate">
-            {APP_CONFIG.name}
-          </span>
-        </Link>
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {NAV_ITEMS.find((i) => isActive(i.href))?.label ?? APP_CONFIG.name}
-          </span>
-          <ThemeToggle compact />
+      <header className="md:hidden sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3.5 pt-[env(safe-area-inset-top)] print:hidden">
+        <div className="h-14 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-192.png"
+              alt={APP_CONFIG.name}
+              className="h-9 w-9 rounded-xl object-cover shrink-0 shadow-xs"
+            />
+            <span className="font-bold text-base text-slate-900 dark:text-slate-100 tracking-tight truncate">
+              {APP_CONFIG.name}
+            </span>
+          </Link>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {NAV_ITEMS.find((i) => isActive(i.href))?.label ?? APP_CONFIG.name}
+            </span>
+            <ThemeToggle compact />
+          </div>
         </div>
       </header>
 

@@ -544,7 +544,7 @@ export function AttendanceCounter() {
 
       {/* Print tip for iOS Home Screen standalone mode */}
       {printTip && (
-        <div className="fixed top-16 md:top-4 left-4 right-4 md:left-72 z-50 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100 shadow-lg">
+        <div className="fixed top-[calc(4rem+env(safe-area-inset-top))] md:top-4 left-4 right-4 md:left-72 z-50 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100 shadow-lg">
           <strong>Printing from Home Screen App:</strong> iPhone/iPad disables{" "}
           <code>Print</code> when &ldquo;Open as Web App&rdquo; is on. To
           print from your Home Screen icon, re-add{" "}
