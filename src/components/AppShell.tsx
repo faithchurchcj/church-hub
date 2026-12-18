@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BarChart3,
-  CalendarDays,
-  ClipboardCheck,
-  Music,
-  Users,
-} from "lucide-react";
+import { BarChart3, ClipboardCheck } from "lucide-react";
 import { APP_CONFIG } from "@/config/app";
 import { isCloudSyncEnabled } from "@/lib/attendance/repository";
 import { ThemeToggle } from "./ThemeToggle";
@@ -33,27 +27,6 @@ const NAV_ITEMS: NavItem[] = [
     label: "Records",
     shortLabel: "Records",
     icon: BarChart3,
-  },
-  {
-    href: "/services",
-    label: "Services",
-    shortLabel: "Services",
-    icon: CalendarDays,
-    comingSoon: true,
-  },
-  {
-    href: "/songs",
-    label: "Songs & Charts",
-    shortLabel: "Songs",
-    icon: Music,
-    comingSoon: true,
-  },
-  {
-    href: "/people",
-    label: "People",
-    shortLabel: "People",
-    icon: Users,
-    comingSoon: true,
   },
 ];
 
@@ -172,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] print:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-2">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
