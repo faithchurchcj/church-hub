@@ -1,11 +1,11 @@
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { SundayDraft, SundayRecord } from "./types";
 import { createEmptyCounts } from "./utils";
 
 /**
- * Repository contract for Sunday attendance persistence.
- * UI components depend only on this interface so we can swap
- * LocalStorageAttendanceRepository for a Supabase-backed implementation
- * without changing any component code.
+ * Repository contract for attendance persistence.
+ * Drafts stay in localStorage for instant offline-safe tapping;
+ * saved records sync to Supabase when configured, with localStorage fallback.
  */
 export interface AttendanceRepository {
   getDraft(date: string): Promise<SundayDraft | null>;
@@ -58,7 +58,31 @@ function hydrateDraft(raw: SundayDraft): SundayDraft {
   };
 }
 
-class LocalStorageAttendanceRepository implements AttendanceRepository {
+function hydrateRecord(raw: SundayRecord): SundayRecord {
+  return {
+    ...hydrateDraft(raw),
+    ...raw,
+  };
+}
+
+interface SupabaseAttendanceRow {
+  id: string;
+  date: string;
+  mode: string;
+  event_title: string;
+  counter_name: string;
+  first_total: number;
+  second_total: number;
+  event_total: number;
+  combined_total: number;
+  adjusted_total: number;
+  both_services_adjustment: number;
+  both_services_note: string;
+  payload: SundayRecord;
+  saved_at: string;
+}
+
+class HybridAttendanceRepository implements AttendanceRepository {
   async getDraft(date: string): Promise<SundayDraft | null> {
     if (!isBrowser()) return null;
     const all = safeParseJson<Record<string, SundayDraft>>(
@@ -82,30 +106,95 @@ class LocalStorageAttendanceRepository implements AttendanceRepository {
     window.localStorage.setItem(STORAGE_KEYS.drafts, JSON.stringify(all));
   }
 
-  async listRecords(): Promise<SundayRecord[]> {
+  private getLocalRecords(): SundayRecord[] {
     if (!isBrowser()) return [];
     const records = safeParseJson<SundayRecord[]>(
       window.localStorage.getItem(STORAGE_KEYS.records),
       []
     );
     return records
-      .map((r) => ({ ...hydrateDraft(r), ...r }))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.savedAt.localeCompare(a.savedAt));
+      .map(hydrateRecord)
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) || b.savedAt.localeCompare(a.savedAt)
+      );
+  }
+
+  private setLocalRecords(records: SundayRecord[]): void {
+    if (!isBrowser()) return;
+    window.localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(records));
+  }
+
+  async listRecords(): Promise<SundayRecord[]> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("attendance_records")
+        .select("payload")
+        .order("date", { ascending: false })
+        .order("saved_at", { ascending: false });
+
+      if (!error && data) {
+        const mapped = (data as Array<{ payload: SundayRecord }>).map((row) =>
+          hydrateRecord(row.payload)
+        );
+        this.setLocalRecords(mapped);
+        return mapped;
+      }
+    }
+
+    return this.getLocalRecords();
   }
 
   async saveRecord(record: SundayRecord): Promise<SundayRecord> {
-    if (!isBrowser()) return record;
-    const existing = await this.listRecords();
-    const updated = [record, ...existing];
-    window.localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(updated));
+    const existing = this.getLocalRecords().filter((r) => r.id !== record.id);
+    this.setLocalRecords([record, ...existing]);
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const row: SupabaseAttendanceRow = {
+        id: record.id,
+        date: record.date,
+        mode: record.mode ?? "sunday",
+        event_title: record.eventTitle ?? "",
+        counter_name: record.counterName ?? "",
+        first_total: record.firstTotal ?? 0,
+        second_total: record.secondTotal ?? 0,
+        event_total: record.eventTotal ?? 0,
+        combined_total: record.combinedTotal ?? 0,
+        adjusted_total: record.adjustedTotal ?? 0,
+        both_services_adjustment: record.bothServicesAdjustment ?? 0,
+        both_services_note: record.bothServicesNote ?? "",
+        payload: record,
+        saved_at: record.savedAt,
+      };
+
+      const { error } = await supabase
+        .from("attendance_records")
+        .upsert(row, { onConflict: "id" });
+
+      if (error) {
+        console.error("Supabase saveRecord failed, kept locally:", error.message);
+      }
+    }
+
     return record;
   }
 
   async deleteRecord(id: string): Promise<void> {
-    if (!isBrowser()) return;
-    const existing = await this.listRecords();
-    const filtered = existing.filter((r) => r.id !== id);
-    window.localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(filtered));
+    const filtered = this.getLocalRecords().filter((r) => r.id !== id);
+    this.setLocalRecords(filtered);
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("attendance_records")
+        .delete()
+        .eq("id", id);
+      if (error) {
+        console.error("Supabase deleteRecord failed:", error.message);
+      }
+    }
   }
 
   async getLastCounterName(): Promise<string> {
@@ -119,5 +208,9 @@ class LocalStorageAttendanceRepository implements AttendanceRepository {
   }
 }
 
+export function isCloudSyncEnabled(): boolean {
+  return isSupabaseConfigured();
+}
+
 export const attendanceRepository: AttendanceRepository =
-  new LocalStorageAttendanceRepository();
+  new HybridAttendanceRepository();

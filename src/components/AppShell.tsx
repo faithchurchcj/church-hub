@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   CalendarDays,
   ClipboardCheck,
   Music,
   Users,
 } from "lucide-react";
 import { APP_CONFIG } from "@/config/app";
+import { isCloudSyncEnabled } from "@/lib/attendance/repository";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavItem {
@@ -23,8 +25,14 @@ const NAV_ITEMS: NavItem[] = [
   {
     href: "/",
     label: "Attendance",
-    shortLabel: "Attendance",
+    shortLabel: "Count",
     icon: ClipboardCheck,
+  },
+  {
+    href: "/records",
+    label: "Records",
+    shortLabel: "Records",
+    icon: BarChart3,
   },
   {
     href: "/services",
@@ -118,10 +126,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ThemeToggle />
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3.5 py-3 border border-slate-200/70 dark:border-slate-800">
             <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Offline-ready storage
+              {isCloudSyncEnabled()
+                ? "Cloud sync active"
+                : "Offline-ready storage"}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Saved locally in your browser
+              {isCloudSyncEnabled()
+                ? "Synced via Supabase"
+                : "Saved locally in your browser"}
             </p>
           </div>
         </div>
@@ -161,7 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] print:hidden"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
