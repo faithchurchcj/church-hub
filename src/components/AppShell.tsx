@@ -69,20 +69,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950 transition-colors">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30 print:hidden">
-        <div className="flex flex-col gap-2 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 px-3 py-2.5">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+          <Link href="/" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={APP_CONFIG.logoPath}
-              alt={APP_CONFIG.churchName}
-              className="h-12 w-auto object-contain mix-blend-multiply dark:invert dark:mix-blend-screen"
+              src="/icon-192.png"
+              alt={APP_CONFIG.name}
+              className="h-11 w-11 rounded-xl object-cover shadow-sm"
             />
-          </div>
-          <div className="flex items-center justify-between px-0.5">
-            <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+          </Link>
+          <div className="min-w-0">
+            <p className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
               {APP_CONFIG.name}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {APP_CONFIG.churchName}
             </p>
           </div>
@@ -141,18 +141,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Top Header */}
       <header className="md:hidden sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3.5 h-14 flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <Link href="/" className="flex items-center gap-2.5 min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={APP_CONFIG.logoPath}
-            alt={APP_CONFIG.churchName}
-            className="h-8 w-auto object-contain shrink-0 mix-blend-multiply dark:invert dark:mix-blend-screen"
+            src="/icon-192.png"
+            alt={APP_CONFIG.name}
+            className="h-9 w-9 rounded-xl object-cover shrink-0 shadow-xs"
           />
-          <span className="h-5 w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
-          <span className="font-bold text-sm text-slate-900 dark:text-slate-100 tracking-tight truncate">
+          <span className="font-bold text-base text-slate-900 dark:text-slate-100 tracking-tight truncate">
             {APP_CONFIG.name}
           </span>
-        </div>
+        </Link>
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {NAV_ITEMS.find((i) => isActive(i.href))?.label ?? APP_CONFIG.name}
