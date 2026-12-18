@@ -442,10 +442,10 @@ export function AttendanceCounter() {
       {printTip && (
         <div className="fixed top-16 md:top-4 left-4 right-4 md:left-72 z-50 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100 shadow-lg">
           <strong>Printing from Home Screen App:</strong> iPhone/iPad disables{" "}
-          <code>Print</code> inside Home Screen apps. Open{" "}
-          <strong>192.168.1.173:3000</strong> directly in{" "}
-          <strong>Safari</strong>, then tap <strong>Print</strong> (or{" "}
-          <strong>Share → Print</strong>).
+          <code>Print</code> when &ldquo;Open as Web App&rdquo; is on. To
+          print from your Home Screen icon, re-add{" "}
+          <strong>church-hub-beta.vercel.app</strong> in Safari with{" "}
+          <strong>Open as Web App</strong> turned <strong>OFF</strong>.
         </div>
       )}
 
