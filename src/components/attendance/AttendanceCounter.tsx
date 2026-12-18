@@ -2,18 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  BookmarkCheck,
   Calendar,
   Check,
   Copy,
   Mail,
   Printer,
   RotateCcw,
+  Sparkles,
+  Sun,
   Tag,
   User,
 } from "lucide-react";
 import { APP_CONFIG, COUNTING_ZONES, type ZoneId } from "@/config/app";
 import { attendanceRepository } from "@/lib/attendance/repository";
 import type {
+  AttendanceMode,
   AttendanceTab,
   ServiceKey,
   SundayDraft,
@@ -46,6 +50,7 @@ export function AttendanceCounter() {
   const [copiedSticky, setCopiedSticky] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [printTip, setPrintTip] = useState(false);
+  const [justSavedEvent, setJustSavedEvent] = useState(false);
 
   // Hydrate from repository on client mount
   useEffect(() => {
@@ -110,8 +115,13 @@ export function AttendanceCounter() {
     updateDraft((prev) => ({ ...prev, eventTitle }));
   };
 
+  const handleModeChange = (mode: AttendanceMode) => {
+    setConfirmReset(false);
+    updateDraft((prev) => ({ ...prev, mode }));
+  };
+
   const handleZoneCountChange = (
-    service: ServiceKey,
+    service: ServiceKey | "event",
     zoneId: ZoneId,
     nextCount: number
   ) => {
@@ -127,7 +137,10 @@ export function AttendanceCounter() {
     }));
   };
 
-  const handleOtherNoteChange = (service: ServiceKey, note: string) => {
+  const handleOtherNoteChange = (
+    service: ServiceKey | "event",
+    note: string
+  ) => {
     updateDraft((prev) => ({
       ...prev,
       [service]: {
@@ -137,7 +150,7 @@ export function AttendanceCounter() {
     }));
   };
 
-  const handleResetService = (service: ServiceKey) => {
+  const handleResetService = (service: ServiceKey | "event") => {
     if (!confirmReset) {
       setConfirmReset(true);
       setTimeout(() => setConfirmReset(false), 3000);
@@ -164,12 +177,13 @@ export function AttendanceCounter() {
   };
 
   const handleCopyStickyReport = async () => {
-    const text = formatPastorReport(draft, activeTab);
+    const scope = draft.mode === "event" ? "event" : activeTab;
+    const text = formatPastorReport(draft, scope);
     const ok = await copyTextToClipboard(text);
     if (ok) {
       setCopiedSticky(true);
       setTimeout(() => setCopiedSticky(false), 2500);
-    } else {
+    } else if (draft.mode === "sunday") {
       setActiveTab("summary");
     }
   };
@@ -195,15 +209,18 @@ export function AttendanceCounter() {
     }
   };
 
+  const isEventMode = draft.mode === "event";
   const firstTotal = sumServiceCounts(draft.first.counts);
   const secondTotal = sumServiceCounts(draft.second.counts);
+  const eventTotal = sumServiceCounts(draft.event.counts);
   const duplicateAdjustment = Math.max(0, draft.bothServicesAdjustment || 0);
   const secondNetTotal = Math.max(0, secondTotal - duplicateAdjustment);
   const combinedTotal = firstTotal + secondTotal;
   const uniqueTotal = Math.max(0, combinedTotal - duplicateAdjustment);
 
-  const activeServiceTotal =
-    activeTab === "first"
+  const activeServiceTotal = isEventMode
+    ? eventTotal
+    : activeTab === "first"
       ? firstTotal
       : activeTab === "second"
         ? secondNetTotal
@@ -211,8 +228,9 @@ export function AttendanceCounter() {
           ? uniqueTotal
           : combinedTotal;
 
-  const activeServiceTitle =
-    activeTab === "summary"
+  const activeServiceTitle = isEventMode
+    ? draft.eventTitle.trim() || "Special Event Total"
+    : activeTab === "summary"
       ? duplicateAdjustment > 0
         ? "Unique Sunday Total"
         : "Combined Sunday Total"
@@ -220,7 +238,10 @@ export function AttendanceCounter() {
         ? `Second Service Net (Raw ${secondTotal} - ${duplicateAdjustment})`
         : `${getServiceLabel(activeTab)} Total`;
 
-  const stickyMailtoUrl = buildReportMailtoUrl(draft, activeTab);
+  const stickyMailtoUrl = buildReportMailtoUrl(
+    draft,
+    isEventMode ? "event" : activeTab
+  );
 
   return (
     <>
@@ -245,27 +266,62 @@ export function AttendanceCounter() {
         )}
       </div>
 
-      {/* Header Fields: Event Title, Counter Name & Date */}
+      {/* Mode Switch: Sunday Morning vs Special Event */}
+      <div
+        role="group"
+        aria-label="Attendance mode"
+        className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+      >
+        <button
+          type="button"
+          onClick={() => handleModeChange("sunday")}
+          className={`flex items-center justify-center gap-2 min-h-[48px] px-3 rounded-xl text-sm font-bold transition-all ${
+            !isEventMode
+              ? "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm border border-slate-200/80 dark:border-slate-700"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+          }`}
+        >
+          <Sun className="h-4 w-4" />
+          <span>Sunday Morning</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleModeChange("event")}
+          className={`flex items-center justify-center gap-2 min-h-[48px] px-3 rounded-xl text-sm font-bold transition-all ${
+            isEventMode
+              ? "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm border border-slate-200/80 dark:border-slate-700"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>Special Event</span>
+        </button>
+      </div>
+
+      {/* Header Fields: Event Title (Special Event only), Counter Name & Date */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs space-y-3">
-        <div className="min-w-0">
-          <label
-            htmlFor="event-title"
-            className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5"
-          >
-            Event Title (Optional)
-          </label>
-          <div className="relative min-w-0">
-            <Tag className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="event-title"
-              type="text"
-              value={draft.eventTitle}
-              onChange={(e) => handleEventTitleChange(e.target.value)}
-              placeholder="e.g., Sunday Morning, Kids Christmas Play, Easter..."
-              className="w-full min-w-0 max-w-full h-12 pl-10 pr-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-            />
+        {isEventMode && (
+          <div className="min-w-0">
+            <label
+              htmlFor="event-title"
+              className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5"
+            >
+              Event Title
+            </label>
+            <div className="relative min-w-0">
+              <Tag className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="event-title"
+                type="text"
+                value={draft.eventTitle}
+                onChange={(e) => handleEventTitleChange(e.target.value)}
+                placeholder="e.g., Kids Christmas Play, Good Friday, VBS..."
+                className="w-full min-w-0 max-w-full h-12 pl-10 pr-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="min-w-0">
@@ -293,7 +349,7 @@ export function AttendanceCounter() {
               htmlFor="attendance-date"
               className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5"
             >
-              Event Date
+              {isEventMode ? "Event Date" : "Sunday Date"}
             </label>
             <div className="relative min-w-0">
               <Calendar className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -312,130 +368,178 @@ export function AttendanceCounter() {
       {/* Collapsible Instructions Banner */}
       <InstructionsBanner />
 
-      {/* Service Tabs */}
-      <div
-        role="tablist"
-        aria-label="Service selection"
-        className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-      >
-        {(
-          [
-            {
-              key: "first" as const,
-              label: "First Service",
-              sub: "9:00 AM",
-              count: firstTotal,
-            },
-            {
-              key: "second" as const,
-              label: "Second Service",
-              sub: "11:00 AM",
-              count: secondNetTotal,
-            },
-            {
-              key: "summary" as const,
-              label: "Sunday Summary",
-              sub: duplicateAdjustment > 0 ? "Unique" : "Combined",
-              count: duplicateAdjustment > 0 ? uniqueTotal : combinedTotal,
-            },
-          ] as const
-        ).map((tab) => {
-          const selected = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                setActiveTab(tab.key);
-                setConfirmReset(false);
-              }}
-              className={`flex flex-col items-center justify-center min-h-[56px] px-2 py-2 rounded-xl text-center transition-all ${
-                selected
-                  ? "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm border border-slate-200/80 dark:border-slate-700"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
-              }`}
-            >
-              <span className="text-xs sm:text-sm font-bold leading-tight">
-                {tab.label}
-              </span>
-              <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <span className="hidden sm:inline">{tab.sub} •</span>
-                <span
-                  className={`font-bold tabular-nums ${
-                    selected
-                      ? "text-indigo-600 dark:text-indigo-400"
-                      : "text-slate-700 dark:text-slate-300"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Active Tab Content */}
-      {activeTab === "summary" ? (
-        <SundaySummaryView
-          draft={draft}
-          records={records}
-          onChangeAdjustment={(value) =>
-            updateDraft((prev) => ({
-              ...prev,
-              bothServicesAdjustment: value,
-            }))
-          }
-          onChangeBothNote={(note) =>
-            updateDraft((prev) => ({
-              ...prev,
-              bothServicesNote: note,
-            }))
-          }
-          onSaveRecord={handleSaveRecord}
-          onDeleteRecord={handleDeleteRecord}
-        />
-      ) : (
+      {isEventMode ? (
+        /* Single-service Special Event Counting View */
         <div className="space-y-3">
           {COUNTING_ZONES.map((zone) => (
             <ZoneCounterRow
-              key={`${activeTab}-${zone.id}`}
+              key={`event-${zone.id}`}
               zone={zone}
-              count={draft[activeTab].counts[zone.id] || 0}
-              note={zone.hasNote ? draft[activeTab].otherNote : undefined}
+              count={draft.event.counts[zone.id] || 0}
+              note={zone.hasNote ? draft.event.otherNote : undefined}
               onChangeCount={(nextCount) =>
-                handleZoneCountChange(activeTab, zone.id, nextCount)
+                handleZoneCountChange("event", zone.id, nextCount)
               }
               onChangeNote={
                 zone.hasNote
-                  ? (nextNote) => handleOtherNoteChange(activeTab, nextNote)
+                  ? (nextNote) => handleOtherNoteChange("event", nextNote)
                   : undefined
               }
             />
           ))}
 
-          {activeTab === "second" && (
-            <DuplicateAdjustmentCard
-              secondRawTotal={secondTotal}
-              adjustment={duplicateAdjustment}
-              note={draft.bothServicesNote}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await handleSaveRecord();
+                setJustSavedEvent(true);
+                setTimeout(() => setJustSavedEvent(false), 2500);
+              }}
+              className="w-full flex items-center justify-center gap-2.5 min-h-[54px] px-5 rounded-2xl bg-emerald-600 text-white font-bold text-base hover:bg-emerald-700 active:scale-[0.99] shadow-sm transition-all"
+            >
+              {justSavedEvent ? (
+                <>
+                  <Check className="h-5 w-5" />
+                  <span>Saved to History!</span>
+                </>
+              ) : (
+                <>
+                  <BookmarkCheck className="h-5 w-5" />
+                  <span>Save Event Record</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Service Tabs */}
+          <div
+            role="tablist"
+            aria-label="Service selection"
+            className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          >
+            {(
+              [
+                {
+                  key: "first" as const,
+                  label: "First Service",
+                  sub: "9:00 AM",
+                  count: firstTotal,
+                },
+                {
+                  key: "second" as const,
+                  label: "Second Service",
+                  sub: "11:00 AM",
+                  count: secondNetTotal,
+                },
+                {
+                  key: "summary" as const,
+                  label: "Sunday Summary",
+                  sub: duplicateAdjustment > 0 ? "Unique" : "Combined",
+                  count: duplicateAdjustment > 0 ? uniqueTotal : combinedTotal,
+                },
+              ] as const
+            ).map((tab) => {
+              const selected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setActiveTab(tab.key);
+                    setConfirmReset(false);
+                  }}
+                  className={`flex flex-col items-center justify-center min-h-[56px] px-2 py-2 rounded-xl text-center transition-all ${
+                    selected
+                      ? "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm border border-slate-200/80 dark:border-slate-700"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                  }`}
+                >
+                  <span className="text-xs sm:text-sm font-bold leading-tight">
+                    {tab.label}
+                  </span>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <span className="hidden sm:inline">{tab.sub} •</span>
+                    <span
+                      className={`font-bold tabular-nums ${
+                        selected
+                          ? "text-indigo-600 dark:text-indigo-400"
+                          : "text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Tab Content */}
+          {activeTab === "summary" ? (
+            <SundaySummaryView
+              draft={draft}
+              records={records}
               onChangeAdjustment={(value) =>
                 updateDraft((prev) => ({
                   ...prev,
                   bothServicesAdjustment: value,
                 }))
               }
-              onChangeNote={(note) =>
+              onChangeBothNote={(note) =>
                 updateDraft((prev) => ({
                   ...prev,
                   bothServicesNote: note,
                 }))
               }
+              onSaveRecord={handleSaveRecord}
+              onDeleteRecord={handleDeleteRecord}
             />
+          ) : (
+            <div className="space-y-3">
+              {COUNTING_ZONES.map((zone) => (
+                <ZoneCounterRow
+                  key={`${activeTab}-${zone.id}`}
+                  zone={zone}
+                  count={draft[activeTab].counts[zone.id] || 0}
+                  note={zone.hasNote ? draft[activeTab].otherNote : undefined}
+                  onChangeCount={(nextCount) =>
+                    handleZoneCountChange(activeTab, zone.id, nextCount)
+                  }
+                  onChangeNote={
+                    zone.hasNote
+                      ? (nextNote) => handleOtherNoteChange(activeTab, nextNote)
+                      : undefined
+                  }
+                />
+              ))}
+
+              {activeTab === "second" && (
+                <DuplicateAdjustmentCard
+                  secondRawTotal={secondTotal}
+                  adjustment={duplicateAdjustment}
+                  note={draft.bothServicesNote}
+                  onChangeAdjustment={(value) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      bothServicesAdjustment: value,
+                    }))
+                  }
+                  onChangeNote={(note) =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      bothServicesNote: note,
+                    }))
+                  }
+                />
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Print tip for iOS Home Screen standalone mode */}
@@ -462,11 +566,19 @@ export function AttendanceCounter() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {activeTab !== "summary" && (
+            {(isEventMode || activeTab !== "summary") && (
               <button
                 type="button"
-                onClick={() => handleResetService(activeTab)}
-                aria-label={`Reset ${getServiceLabel(activeTab)} counts`}
+                onClick={() =>
+                  handleResetService(
+                    isEventMode ? "event" : (activeTab as ServiceKey)
+                  )
+                }
+                aria-label={
+                  isEventMode
+                    ? "Reset event counts"
+                    : `Reset ${getServiceLabel(activeTab as ServiceKey)} counts`
+                }
                 className={`inline-flex items-center gap-1.5 h-11 px-3 rounded-xl text-xs font-semibold transition-colors ${
                   confirmReset
                     ? "bg-rose-600 text-white"

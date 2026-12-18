@@ -39,6 +39,7 @@ function safeParseJson<T>(raw: string | null, fallback: T): T {
 function hydrateDraft(raw: SundayDraft): SundayDraft {
   return {
     ...raw,
+    mode: raw.mode ?? "sunday",
     eventTitle: raw.eventTitle ?? "",
     first: {
       counts: { ...createEmptyCounts(), ...raw.first?.counts },
@@ -47,6 +48,10 @@ function hydrateDraft(raw: SundayDraft): SundayDraft {
     second: {
       counts: { ...createEmptyCounts(), ...raw.second?.counts },
       otherNote: raw.second?.otherNote ?? "",
+    },
+    event: {
+      counts: { ...createEmptyCounts(), ...raw.event?.counts },
+      otherNote: raw.event?.otherNote ?? "",
     },
     bothServicesAdjustment: raw.bothServicesAdjustment ?? 0,
     bothServicesNote: raw.bothServicesNote ?? "",

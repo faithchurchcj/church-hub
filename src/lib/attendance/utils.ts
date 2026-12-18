@@ -46,14 +46,17 @@ export function createEmptyServiceData(): ServiceData {
 export function createEmptyDraft(
   date = "",
   counterName = "",
-  eventTitle = ""
+  eventTitle = "",
+  mode: "sunday" | "event" = "sunday"
 ): SundayDraft {
   return {
+    mode,
     date,
     eventTitle,
     counterName,
     first: createEmptyServiceData(),
     second: createEmptyServiceData(),
+    event: createEmptyServiceData(),
     bothServicesAdjustment: 0,
     bothServicesNote: "",
     updatedAt: "",
@@ -65,6 +68,20 @@ export function sumServiceCounts(counts: ServiceCounts): number {
 }
 
 export function buildSundayRecord(draft: SundayDraft): SundayRecord {
+  if (draft.mode === "event") {
+    const eventTotal = sumServiceCounts(draft.event.counts);
+    return {
+      ...draft,
+      id: `${draft.date}-${Date.now()}`,
+      firstTotal: 0,
+      secondTotal: 0,
+      eventTotal,
+      combinedTotal: eventTotal,
+      adjustedTotal: eventTotal,
+      savedAt: new Date().toISOString(),
+    };
+  }
+
   const firstTotal = sumServiceCounts(draft.first.counts);
   const secondTotal = sumServiceCounts(draft.second.counts);
   const combinedTotal = firstTotal + secondTotal;
@@ -100,11 +117,27 @@ export function getServiceLabel(service: ServiceKey): string {
 
 export function formatPastorReport(
   draft: SundayDraft,
-  scope: AttendanceTab
+  scope: AttendanceTab | "event"
 ): string {
   const dateDisplay = formatDisplayDate(draft.date);
   const eventTitle = draft.eventTitle.trim();
   const counter = draft.counterName.trim() || "Not specified";
+
+  if (scope === "event" || draft.mode === "event") {
+    const eventTotal = sumServiceCounts(draft.event.counts);
+    const lines = [
+      `${APP_CONFIG.churchName} Event Attendance Report for ${APP_CONFIG.pastorName}`,
+      `Event: ${eventTitle || "Special Event"}`,
+      `Date: ${dateDisplay}`,
+      `Counter: ${counter}`,
+      "",
+      ...formatZoneLines(draft.event),
+      "",
+      `Event Total: ${eventTotal}`,
+    ];
+    return lines.join("\n");
+  }
+
   const firstTotal = sumServiceCounts(draft.first.counts);
   const secondTotal = sumServiceCounts(draft.second.counts);
   const combinedTotal = firstTotal + secondTotal;
@@ -183,16 +216,23 @@ export function formatPastorReport(
 
 export function buildReportMailtoUrl(
   draft: SundayDraft,
-  scope: AttendanceTab
+  scope: AttendanceTab | "event"
 ): string {
   const recipients = APP_CONFIG.reportEmails.join(",");
   const dateDisplay = formatDisplayDate(draft.date) || "Event";
   const eventTitle = draft.eventTitle.trim();
   const scopeLabel =
-    scope === "summary" ? "Summary" : getServiceLabel(scope);
-  const subject = eventTitle
-    ? `${APP_CONFIG.churchName} Attendance — ${eventTitle} (${dateDisplay})`
-    : `${APP_CONFIG.churchName} Attendance — ${dateDisplay} (${scopeLabel})`;
+    scope === "event" || draft.mode === "event"
+      ? eventTitle || "Special Event"
+      : scope === "summary"
+        ? "Summary"
+        : getServiceLabel(scope);
+  const subject =
+    scope === "event" || draft.mode === "event"
+      ? `${APP_CONFIG.churchName} Attendance — ${scopeLabel} (${dateDisplay})`
+      : eventTitle
+        ? `${APP_CONFIG.churchName} Attendance — ${eventTitle} (${dateDisplay})`
+        : `${APP_CONFIG.churchName} Attendance — ${dateDisplay} (${scopeLabel})`;
   const body = formatPastorReport(draft, scope);
 
   return `mailto:${recipients}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

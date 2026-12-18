@@ -288,46 +288,65 @@ export function SundaySummaryView({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        {record.eventTitle?.trim()
-                          ? `${record.eventTitle.trim()} — ${formatDisplayDate(record.date)}`
-                          : formatDisplayDate(record.date)}
+                        {record.mode === "event"
+                          ? `${record.eventTitle?.trim() || "Special Event"} — ${formatDisplayDate(record.date)}`
+                          : record.eventTitle?.trim()
+                            ? `${record.eventTitle.trim()} — ${formatDisplayDate(record.date)}`
+                            : formatDisplayDate(record.date)}
                       </p>
+                      {record.mode === "event" && (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                          Special Event
+                        </span>
+                      )}
                       {record.counterName && (
                         <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           {record.counterName}
                         </span>
                       )}
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
-                      <span>
-                        1st:{" "}
-                        <strong className="text-slate-900 dark:text-slate-100">
-                          {record.firstTotal}
-                        </strong>
-                      </span>
-                      <span>
-                        2nd:{" "}
-                        <strong className="text-slate-900 dark:text-slate-100">
-                          {record.secondTotal}
-                        </strong>
-                      </span>
-                      <span>
-                        Combined:{" "}
+                    {record.mode === "event" ? (
+                      <div className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                        Event Total:{" "}
                         <strong className="text-indigo-600 dark:text-indigo-400">
-                          {record.combinedTotal}
+                          {record.eventTotal ?? record.combinedTotal}
                         </strong>
-                      </span>
-                      {record.bothServicesAdjustment > 0 && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          (Unique: {record.adjustedTotal})
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+                        <span>
+                          1st:{" "}
+                          <strong className="text-slate-900 dark:text-slate-100">
+                            {record.firstTotal}
+                          </strong>
                         </span>
-                      )}
-                    </div>
+                        <span>
+                          2nd:{" "}
+                          <strong className="text-slate-900 dark:text-slate-100">
+                            {record.secondTotal}
+                          </strong>
+                        </span>
+                        <span>
+                          Combined:{" "}
+                          <strong className="text-indigo-600 dark:text-indigo-400">
+                            {record.combinedTotal}
+                          </strong>
+                        </span>
+                        {record.bothServicesAdjustment > 0 && (
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            (Unique: {record.adjustedTotal})
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <a
-                      href={buildReportMailtoUrl(record, "summary")}
+                      href={buildReportMailtoUrl(
+                        record,
+                        record.mode === "event" ? "event" : "summary"
+                      )}
                       className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60"
                     >
                       <Mail className="h-3.5 w-3.5" />
@@ -338,7 +357,10 @@ export function SundaySummaryView({
                       type="button"
                       onClick={() =>
                         copyText(
-                          formatPastorReport(record, "summary"),
+                          formatPastorReport(
+                            record,
+                            record.mode === "event" ? "event" : "summary"
+                          ),
                           record.id
                         )
                       }
