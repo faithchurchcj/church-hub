@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { APP_CONFIG, COUNTING_ZONES, type ZoneId } from "@/config/app";
+import { printAttendanceReport } from "@/lib/attendance/pdf";
 import { attendanceRepository } from "@/lib/attendance/repository";
 import type {
   AttendanceMode,
@@ -49,7 +50,6 @@ export function AttendanceCounter() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [copiedSticky, setCopiedSticky] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [printTip, setPrintTip] = useState(false);
   const [justSavedEvent, setJustSavedEvent] = useState(false);
 
   // Hydrate from repository on client mount
@@ -188,25 +188,8 @@ export function AttendanceCounter() {
     }
   };
 
-  const handlePrint = () => {
-    const isStandalone =
-      typeof window !== "undefined" &&
-      (window.matchMedia?.("(display-mode: standalone)").matches ||
-        (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-          true);
-
-    if (isStandalone) {
-      setPrintTip(true);
-      setTimeout(() => setPrintTip(false), 6000);
-    }
-
-    try {
-      window.focus();
-      window.print();
-    } catch {
-      setPrintTip(true);
-      setTimeout(() => setPrintTip(false), 6000);
-    }
+  const handlePrint = async () => {
+    await printAttendanceReport(draft);
   };
 
   const isEventMode = draft.mode === "event";
@@ -542,17 +525,6 @@ export function AttendanceCounter() {
         </>
       )}
 
-      {/* Print tip for iOS Home Screen standalone mode */}
-      {printTip && (
-        <div className="fixed top-[calc(4rem+env(safe-area-inset-top))] md:top-4 left-4 right-4 md:left-72 z-50 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100 shadow-lg">
-          <strong>Printing from Home Screen App:</strong> iPhone/iPad disables{" "}
-          <code>Print</code> when &ldquo;Open as Web App&rdquo; is on. To
-          print from your Home Screen icon, re-add{" "}
-          <strong>church-hub-beta.vercel.app</strong> in Safari with{" "}
-          <strong>Open as Web App</strong> turned <strong>OFF</strong>.
-        </div>
-      )}
-
       {/* Sticky Service Total Bar */}
       <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 left-0 md:left-64 right-0 z-30 bg-slate-900 dark:bg-slate-950 text-white border-t border-slate-800 shadow-lg">
         <div className="max-w-4xl mx-auto px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5">
@@ -594,7 +566,7 @@ export function AttendanceCounter() {
 
             <button
               type="button"
-              onClick={handlePrint}
+              onClick={() => void handlePrint()}
               aria-label="Print attendance report"
               className="inline-flex items-center gap-1.5 h-11 px-3 sm:px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition-colors"
             >

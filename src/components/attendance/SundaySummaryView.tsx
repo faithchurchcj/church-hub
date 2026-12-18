@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { APP_CONFIG, COUNTING_ZONES } from "@/config/app";
+import { printAttendanceReport } from "@/lib/attendance/pdf";
 import type { SundayDraft, SundayRecord } from "@/lib/attendance/types";
 import {
   buildReportMailtoUrl,
@@ -179,7 +180,7 @@ export function SundaySummaryView({
 
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => void printAttendanceReport(draft)}
             className="w-full flex items-center justify-center gap-2.5 min-h-[54px] px-5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-bold text-base hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.99] shadow-xs transition-all"
           >
             <Printer className="h-5 w-5" />
