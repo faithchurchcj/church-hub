@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# separate workspace projects
+faith-church-website/
+worship-sync-bridge/
